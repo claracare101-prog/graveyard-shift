@@ -374,8 +374,15 @@ taskInput.addEventListener('keydown', e => {
 });
 
 // ── Stats ────────────────────────────────────────────────────────────
+function localDateStr(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
 function todayStr() {
-  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  return localDateStr(new Date()); // YYYY-MM-DD, local time
 }
 
 function recordSession(minutes) {
@@ -402,7 +409,7 @@ function recordSession(minutes) {
     // check if yesterday
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const yStr = yesterday.toISOString().slice(0, 10);
+    const yStr = localDateStr(yesterday);
     if (last === yStr) {
       stats.streak = (stats.streak || 0) + 1;
     } else {
