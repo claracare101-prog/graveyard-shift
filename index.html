@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Graveyard Shift — a haunted Pomodoro focus timer">
+  <title>Graveyard Shift</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Ambient scene: fog banks sit below content (z-index 0) -->
+<div class="fog-bank fog-bank-1" aria-hidden="true"></div>
+<div class="fog-bank fog-bank-2" aria-hidden="true"></div>
+
+<div class="container">
+
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header class="site-header">
+    <h1 class="wordmark">Graveyard Shift</h1>
+    <button class="mute-btn" id="muteBtn" aria-label="Mute chime" aria-pressed="false">
+      <!-- Speaker icon (unmuted state) -->
+      <svg id="iconUnmuted" width="24" height="24" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
+      <!-- Muted icon (hidden by default) -->
+      <svg id="iconMuted" width="24" height="24" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true" style="display:none">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <line x1="23" y1="9" x2="17" y2="15"/>
+        <line x1="17" y1="9" x2="23" y2="15"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ── Ghost mascot ────────────────────────────────────────── -->
+  <div class="ghost-wrap" aria-hidden="true">
+    <svg width="56" height="68" viewBox="0 0 56 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Ghost body -->
+      <path d="M4 32 C4 14 12 4 28 4 C44 4 52 14 52 32 L52 64
+               C52 64 46 58 40 64 C34 70 28 64 28 64
+               C28 64 22 70 16 64 C10 58 4 64 4 64 Z"
+            fill="#1A2036" stroke="#9AA3B8" stroke-width="1.5"/>
+      <!-- Eyes -->
+      <circle cx="20" cy="30" r="4" fill="#E8E6DF"/>
+      <circle cx="36" cy="30" r="4" fill="#E8E6DF"/>
+      <circle cx="21" cy="31" r="1.8" fill="#0B0D16"/>
+      <circle cx="37" cy="31" r="1.8" fill="#0B0D16"/>
+    </svg>
+  </div>
+
+  <!-- ── Timer hero ──────────────────────────────────────────── -->
+  <section class="timer-hero" aria-label="Focus timer">
+
+    <!-- Progress ring + digits -->
+    <div class="ring-wrap">
+      <svg viewBox="0 0 320 320" aria-hidden="true">
+        <circle class="ring-track"    cx="160" cy="160" r="140"/>
+        <circle class="ring-progress" id="ringProgress" cx="160" cy="160" r="140"/>
+      </svg>
+      <div class="ring-inner">
+        <span class="timer-digits" id="timerDigits" aria-live="off">25:00</span>
+        <span class="phase-label"  id="phaseLabel">Focus</span>
+      </div>
+    </div>
+
+    <!-- Duration presets -->
+    <div class="presets-row" role="group" aria-label="Focus duration presets">
+      <button class="preset-pill" data-min="10">10</button>
+      <button class="preset-pill" data-min="15">15</button>
+      <button class="preset-pill active" data-min="25">25</button>
+      <button class="preset-pill" data-min="30">30</button>
+      <button class="preset-pill" data-min="45">45</button>
+      <button class="preset-pill" data-min="50">50</button>
+      <button class="preset-pill" data-min="60">60</button>
+      <input  class="duration-input" id="customDuration"
+              type="number" min="1" max="120" value="25"
+              aria-label="Custom focus duration in minutes">
+    </div>
+
+    <!-- Controls -->
+    <div class="timer-controls">
+      <button class="btn-primary"   id="startPauseBtn">Start focus</button>
+      <button class="btn-secondary" id="resetBtn">Reset timer</button>
+    </div>
+
+  </section>
+
+  <!-- ── Below-hero grid ─────────────────────────────────────── -->
+  <div class="lower-grid">
+
+    <!-- Tasks column -->
+    <section class="tasks-section" aria-label="Task list">
+      <h2>The Departed</h2>
+
+      <div class="task-input-row">
+        <input class="task-input" id="taskInput" type="text"
+               placeholder="Name a soul to lay to rest…"
+               aria-label="New task description" maxlength="200">
+        <button class="btn-add" id="addTaskBtn">Add</button>
+      </div>
+
+      <ul class="tombstone-list" id="tombstoneList" aria-label="Tasks">
+        <!-- Rendered by JS -->
+      </ul>
+    </section>
+
+    <!-- Stats column -->
+    <section class="stats-section" aria-label="Session statistics">
+      <h2>The Ledger</h2>
+
+      <div id="statsContainer">
+        <!-- Rendered by JS -->
+      </div>
+
+      <div class="reset-stats-wrap">
+        <button class="btn-reset-stats" id="resetStatsBtn">Reset stats</button>
+        <div class="reset-confirm" id="resetConfirm" role="group" aria-label="Confirm reset">
+          <span>Sure?</span>
+          <button class="btn-confirm-yes" id="confirmResetYes">Reset</button>
+          <button class="btn-confirm-no"  id="confirmResetNo">Keep</button>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- .lower-grid -->
+
+  <footer class="site-footer">
+    <p>Built for <strong>Kiroween 2026</strong> &mdash; a static haunted app, no backend.</p>
+  </footer>
+
+</div><!-- .container -->
+
+<script src="app.js" defer></script>
+</body>
+</html>
