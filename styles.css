@@ -512,3 +512,167 @@ p  { max-width: 70ch; }
   .tombstone   { transition: none; }
   .ring-progress { transition: none; }
 }
+
+/* ── Tarot section ─────────────────────────────────────────────── */
+.tarot-section,
+.nightair-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 64px;
+}
+.tarot-section h2,
+.nightair-section h2 { margin-bottom: 4px; }
+
+.tarot-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 40px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .tarot-layout { grid-template-columns: 1fr; justify-items: center; }
+  .tarot-focus  { text-align: center; }
+}
+
+.card-scene {
+  perspective: 1000px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+/* 3D flip container */
+.tarot-card {
+  position: relative;
+  width: 200px; height: 320px;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.22,1,.36,1);
+}
+.tarot-card.flipped { transform: rotateY(180deg); }
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* Card back: violet pattern, drawn SVG only */
+.card-back {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 30%,
+      rgba(124,58,237,0.22) 0%, transparent 70%),
+    var(--surface-2);
+}
+.card-back svg { width: 100%; height: 100%; }
+
+/* Card front: name (serif) + motto */
+.card-front {
+  transform: rotateY(180deg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+.card-name {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.card-motto {
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 24ch;
+}
+.card-note {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--candle);
+  min-height: 1.2em;
+}
+
+.tarot-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 70ch;
+}
+.focus-task-text { font-size: 1.05rem; color: var(--ink); }
+
+/* Active focus tombstone highlight */
+.tombstone.active-focus {
+  border-left: 3px solid var(--violet);
+}
+.focus-tag {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+/* ── Night Air section ─────────────────────────────────────────── */
+.nightair-controls { display: flex; }
+
+.mixer-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 480px;
+}
+.mixer-layer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.layer-toggle {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--muted);
+  padding: 6px 16px;
+  min-width: 88px;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.layer-toggle:hover { color: var(--ink); border-color: var(--muted); }
+.layer-toggle[aria-pressed="true"] {
+  color: var(--violet);
+  border-color: var(--violet);
+  background: rgba(124,58,237,0.10);
+}
+
+.layer-volume {
+  flex: 1;
+  accent-color: var(--violet);
+}
+
+.mixer-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ── Reduced motion: tarot flip is instant ──────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .tarot-card  { transition: none; }
+  .layer-toggle { transition: none; }
+}

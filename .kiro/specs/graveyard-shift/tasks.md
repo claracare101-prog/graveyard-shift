@@ -55,3 +55,9 @@
 
 ## T10: README
 - [ ] README.md: description, features, run instructions, Kiro credit.
+
+## T11: The Tarot (implemented)
+- [x] CSS 3D card flip; 5 themed cards; random undone task as tonight's focus (gs_activeTask); violet-border highlight on tombstone; clears on done/delete; survives reload.
+
+## T12: The Night Air (implemented)
+- [x] WebAudio ambient mixer (no audio files); master gesture-only start; Rain/Wind/Crows/Drone layers; per-layer toggle and volume slider; persists state in gs_ambience.

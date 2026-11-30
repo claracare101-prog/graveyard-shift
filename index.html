@@ -91,6 +91,87 @@
 
   </section>
 
+  <!-- ── Tarot task picker ────────────────────────────────────── -->
+  <section class="tarot-section" aria-label="Tarot task picker">
+    <h2>The Tarot</h2>
+
+    <div class="tarot-layout">
+      <div class="card-scene">
+        <div class="tarot-card" id="tarotCard">
+          <div class="card-face card-back" aria-hidden="true">
+            <svg viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg">
+              <!-- inner frame -->
+              <rect x="14" y="14" width="172" height="292" rx="10"
+                    fill="none" stroke="#7C3AED" stroke-width="1.5" opacity="0.55"/>
+              <rect x="22" y="22" width="156" height="276" rx="8"
+                    fill="none" stroke="#7C3AED" stroke-width="0.75" opacity="0.3"/>
+              <!-- crescent moon -->
+              <path d="M104 96 A34 34 0 1 0 104 164 A26 26 0 1 1 104 96 Z"
+                    fill="#7C3AED" opacity="0.85"/>
+              <!-- stars (four-point sparkles) -->
+              <path d="M60 70 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 Z"
+                    fill="#E8E6DF" opacity="0.7"/>
+              <path d="M140 190 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"
+                    fill="#E8E6DF" opacity="0.55"/>
+              <path d="M64 210 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"
+                    fill="#7C3AED" opacity="0.6"/>
+              <path d="M132 62 l2.5 6.5 6.5 2.5 -6.5 2.5 -2.5 6.5 -2.5 -6.5 -6.5 -2.5 6.5 -2.5 Z"
+                    fill="#E8E6DF" opacity="0.45"/>
+              <!-- ground line -->
+              <line x1="52" y1="236" x2="148" y2="236" stroke="#7C3AED"
+                    stroke-width="1" opacity="0.4"/>
+            </svg>
+          </div>
+          <div class="card-face card-front" aria-live="polite">
+            <h3 class="card-name" id="cardName"></h3>
+            <p class="card-motto" id="cardMotto"></p>
+            <p class="card-note" id="tarotNote"></p>
+          </div>
+        </div>
+        <button class="btn-primary" id="drawCardBtn">Draw a card</button>
+      </div>
+
+      <div class="tarot-focus">
+        <span class="mono-label">Tonight's focus</span>
+        <p class="focus-task-text" id="focusTaskText">No soul chosen — draw a card.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Ambient mixer ────────────────────────────────────────── -->
+  <section class="nightair-section" aria-label="Ambient sound mixer">
+    <h2>The Night Air</h2>
+
+    <div class="nightair-controls">
+      <button class="btn-primary" id="ambienceBtn" aria-pressed="false">Begin the night</button>
+    </div>
+
+    <div class="mixer-layers" role="group" aria-label="Ambient layers">
+      <div class="mixer-layer">
+        <button class="layer-toggle" id="togRain" aria-pressed="false">Rain</button>
+        <input class="layer-volume" id="volRain" type="range" min="0" max="100" value="50"
+               aria-label="Rain volume">
+      </div>
+      <div class="mixer-layer">
+        <button class="layer-toggle" id="togWind" aria-pressed="false">Wind</button>
+        <input class="layer-volume" id="volWind" type="range" min="0" max="100" value="45"
+               aria-label="Wind volume">
+      </div>
+      <div class="mixer-layer">
+        <button class="layer-toggle" id="togCrows" aria-pressed="false">Crows</button>
+        <input class="layer-volume" id="volCrows" type="range" min="0" max="100" value="35"
+               aria-label="Crows volume">
+      </div>
+      <div class="mixer-layer">
+        <button class="layer-toggle" id="togDrone" aria-pressed="false">Drone</button>
+        <input class="layer-volume" id="volDrone" type="range" min="0" max="100" value="40"
+               aria-label="Drone volume">
+      </div>
+    </div>
+
+    <p class="mixer-hint">All sound is synthesized live in your browser — nothing is downloaded.</p>
+  </section>
+
   <!-- ── Below-hero grid ─────────────────────────────────────── -->
   <div class="lower-grid">
 

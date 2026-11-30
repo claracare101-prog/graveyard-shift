@@ -45,6 +45,27 @@ const LS = {
 
   getFocusDur()     { return parseInt(localStorage.getItem('gs_focusDuration') || String(DEFAULT_FOCUS), 10); },
   setFocusDur(v)    { localStorage.setItem('gs_focusDuration', String(v)); },
+
+  getActiveTask()   { return localStorage.getItem('gs_activeTask'); },
+  setActiveTask(id) {
+    if (id) localStorage.setItem('gs_activeTask', id);
+    else    localStorage.removeItem('gs_activeTask');
+  },
+
+  getAmbience() {
+    const def = { rain:false, wind:false, crows:false, drone:false,
+                  volumes: { rain:50, wind:45, crows:35, drone:40 } };
+    try {
+      const s = JSON.parse(localStorage.getItem('gs_ambience') || '{}');
+      return {
+        on: false, // autoplay policy: never restore 'on' state at page load
+        rain:  !!s.rain,  wind:  !!s.wind,
+        crows: !!s.crows, drone: !!s.drone,
+        volumes: Object.assign({}, def.volumes, s.volumes || {}),
+      };
+    } catch { return Object.assign({ on: false }, def); }
+  },
+  setAmbience(a) { localStorage.setItem('gs_ambience', JSON.stringify(a)); },
 };
 
 // ── DOM refs ────────────────────────────────────────────────────────
@@ -308,25 +329,36 @@ function toggleDone(id) {
   if (!task) return;
   task.done  = !task.done;
   task.doneAt = task.done ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+  // Focused task completed — release it
+  if (task.done && LS.getActiveTask() === id) LS.setActiveTask(null);
   saveTasks(tasks);
   renderTasks();
 }
 
 function deleteTask(id) {
+  // Focused task deleted — release it
+  if (LS.getActiveTask() === id) LS.setActiveTask(null);
   saveTasks(getTasks().filter(t => t.id !== id));
   renderTasks();
 }
 
 function renderTasks() {
+  // The active focus must reference a live, undone task
+  const activeId = LS.getActiveTask();
+  const activeTask = activeId ? getTasks().find(t => t.id === activeId && !t.done) : null;
+  if (activeId && !activeTask) LS.setActiveTask(null);
+  renderFocusTask();
+
   const tasks = getTasks();
   if (tasks.length === 0) {
     tombstoneList.innerHTML = '<li class="empty-state">No souls at rest yet — add your first task.</li>';
     return;
   }
   tombstoneList.innerHTML = tasks.map(t => `
-    <li class="tombstone${t.done ? ' done' : ''}"
+    <li class="tombstone${t.done ? ' done' : ''}${activeTask && t.id === activeTask.id ? ' active-focus' : ''}"
         data-id="${escHtml(t.id)}"
         role="listitem">
+      ${activeTask && t.id === activeTask.id ? '<span class="focus-tag">Tonight\'s focus</span>' : ''}
       <span class="rip-label">R.I.P.</span>
       <span class="task-text">${escHtml(t.text)}</span>
       ${t.doneAt ? `<span class="done-time">${escHtml(t.doneAt)}</span>` : ''}
@@ -471,6 +503,291 @@ confirmYes.addEventListener('click', () => {
   renderStats();
 });
 
+// ── Tarot picker ("The Tarot") ───────────────────────────────────────
+const TAROT_CARDS = [
+  { name: 'The Moon',       motto: 'Trust the dark; one small step at a time.' },
+  { name: 'Death',          motto: 'End one thing completely, then begin.' },
+  { name: 'The Tower',      motto: 'Break the big task into rubble, then rebuild.' },
+  { name: 'The Hanged Man', motto: 'Pause, look sideways, then act.' },
+  { name: 'The Hermit',     motto: 'One quiet hour, no noise, just the work.' },
+];
+
+const tarotCard     = $('tarotCard');
+const drawCardBtn   = $('drawCardBtn');
+const cardName      = $('cardName');
+const cardMotto     = $('cardMotto');
+const tarotNote     = $('tarotNote');
+const focusTaskText = $('focusTaskText');
+
+// Show the current active focus task's text (called from renderTasks too)
+function renderFocusTask() {
+  const id = LS.getActiveTask();
+  const task = id ? getTasks().find(t => t.id === id && !t.done) : null;
+  if (!task) {
+    if (id) LS.setActiveTask(null);
+    focusTaskText.textContent = 'No soul chosen — draw a card.';
+    return;
+  }
+  focusTaskText.textContent = task.text;
+}
+
+function drawCard() {
+  // 1. Pick a random card and reveal it
+  const card = TAROT_CARDS[Math.floor(Math.random() * TAROT_CARDS.length)];
+  cardName.textContent  = card.name;
+  cardMotto.textContent = card.motto;
+
+  // 2. Pick a random undone task as the new focus
+  const undone = getTasks().filter(t => !t.done);
+  if (undone.length === 0) {
+    tarotNote.textContent = 'No souls await — add a task first.';
+    LS.setActiveTask(null);
+  } else {
+    const pick = undone[Math.floor(Math.random() * undone.length)];
+    LS.setActiveTask(pick.id);
+    tarotNote.textContent = '';
+  }
+
+  // 3. Flip: remove then re-add .flipped so the transition replays
+  tarotCard.classList.remove('flipped');
+  void tarotCard.offsetWidth; // force reflow to restart the transition
+  tarotCard.classList.add('flipped');
+
+  renderFocusTask();
+  renderTasks();
+}
+
+drawCardBtn.addEventListener('click', drawCard);
+
+function initTarot() {
+  // Card starts face-down; restore focus task text on load
+  tarotCard.classList.remove('flipped');
+  tarotNote.textContent = '';
+  renderFocusTask();
+}
+
+// ── Ambient mixer ("The Night Air") ─────────────────────────────────
+// All audio is synthesized live with the shared AudioContext (getAudioCtx).
+// The AudioContext is only created/resumed on the master button gesture.
+const ambienceBtn = $('ambienceBtn');
+const LAYER_DEFS = [
+  { key: 'rain',  btn: 'togRain',  vol: 'volRain',  max: 0.35 },
+  { key: 'wind',  btn: 'togWind',  vol: 'volWind',  max: 0.25 },
+  { key: 'crows', btn: 'togCrows', vol: 'volCrows', max: 0.20 },
+  { key: 'drone', btn: 'togDrone', vol: 'volDrone', max: 0.12 },
+];
+
+let ambience = null;           // loaded in initAmbience()
+const amb = { master: null, nodes: {}, crowTimer: null, noise: null };
+
+function ambCtx() {
+  try {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  } catch (e) { return null; }
+}
+
+function ambSave() { LS.setAmbience(ambience); }
+
+function ambVol(key) {
+  const v = ambience && ambience.volumes && typeof ambience.volumes[key] === 'number'
+    ? ambience.volumes[key] : 50;
+  const s = v / 100;
+  return s * s; // perceptual curve
+}
+
+function getNoiseBuffer(ctx) {
+  if (amb.noise) return amb.noise;
+  const len = ctx.sampleRate * 2;
+  amb.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = amb.noise.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return amb.noise;
+}
+
+function layerMax(key) {
+  return LAYER_DEFS.find(l => l.key === key).max;
+}
+
+function startRainLayer(ctx) {
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = ambVol('rain') * layerMax('rain');
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 1200;
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx); src.loop = true;
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    src.start();
+    return { src, filter, gain };
+  } catch(e) { return null; }
+}
+
+function startWindLayer(ctx) {
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = ambVol('wind') * layerMax('wind');
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass'; filter.frequency.value = 400; filter.Q.value = 2;
+    const lfo = ctx.createOscillator();
+    const lfoG = ctx.createGain();
+    lfo.type = 'sine'; lfo.frequency.value = 0.07; lfoG.gain.value = 180;
+    lfo.connect(lfoG); lfoG.connect(filter.frequency);
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx); src.loop = true;
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    src.start(); lfo.start();
+    return { src, filter, gain, lfo, lfoG };
+  } catch(e) { return null; }
+}
+
+function startDroneLayer(ctx) {
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = ambVol('drone') * layerMax('drone');
+    gain.connect(ctx.destination);
+    const oscs = [
+      [55,   0],
+      [82.5, 5],
+    ].map(([freq, det]) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = freq; o.detune.value = det;
+      o.connect(gain); o.start(); return o;
+    });
+    return { oscs, gain };
+  } catch(e) { return null; }
+}
+
+function startCrowsLayer(ctx) {
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = ambVol('crows') * layerMax('crows');
+    gain.connect(ctx.destination);
+    return { gain }; // actual sound is scheduled
+  } catch(e) { return null; }
+}
+
+function stopNode(n) {
+  if (!n) return;
+  try {
+    if (n.src)   { n.src.stop(); n.src.disconnect(); }
+    if (n.lfo)   { n.lfo.stop(); n.lfo.disconnect(); }
+    if (n.lfoG)  n.lfoG.disconnect();
+    if (n.filter) n.filter.disconnect();
+    if (n.gain)   n.gain.disconnect();
+    if (n.oscs)   n.oscs.forEach(o => { try { o.stop(); o.disconnect(); } catch(_){} });
+  } catch(_) {}
+}
+
+function scheduleCrow() {
+  clearTimeout(amb.crowTimer);
+  if (!ambience.on || !ambience.crows) return;
+  const wait = 7000 + Math.random() * 13000;
+  amb.crowTimer = setTimeout(() => {
+    if (!ambience.on || !ambience.crows) return;
+    try {
+      const ctx = ambCtx(); if (!ctx) return;
+      const n = amb.nodes.crows; if (!n) return;
+      const now = ctx.currentTime;
+      [0, 0.3].forEach(off => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(n.gain);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(900, now + off);
+        osc.frequency.exponentialRampToValueAtTime(500, now + off + 0.25);
+        gain.gain.setValueAtTime(0.001, now + off);
+        gain.gain.linearRampToValueAtTime(0.9, now + off + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.25);
+        osc.start(now + off);
+        osc.stop(now + off + 0.3);
+      });
+    } catch(_) {}
+    scheduleCrow();
+  }, wait);
+}
+
+function startLayer(key) {
+  const ctx = ambCtx(); if (!ctx) return;
+  stopNode(amb.nodes[key]);
+  amb.nodes[key] = null;
+  const starters = {
+    rain:  () => startRainLayer(ctx),
+    wind:  () => startWindLayer(ctx),
+    crows: () => { const n = startCrowsLayer(ctx); scheduleCrow(); return n; },
+    drone: () => startDroneLayer(ctx),
+  };
+  amb.nodes[key] = starters[key]();
+}
+
+function stopLayer(key) {
+  stopNode(amb.nodes[key]);
+  amb.nodes[key] = null;
+  if (key === 'crows') { clearTimeout(amb.crowTimer); amb.crowTimer = null; }
+}
+
+function masterOn() {
+  try {
+    const ctx = ambCtx(); if (!ctx) return;
+    ambience.on = true;
+    LAYER_DEFS.forEach(({ key }) => { if (ambience[key]) startLayer(key); });
+    ambienceBtn.textContent = 'Silence the night';
+    ambienceBtn.setAttribute('aria-pressed', 'true');
+    ambSave();
+  } catch(e) { ambience.on = false; }
+}
+
+function masterOff() {
+  ambience.on = false;
+  LAYER_DEFS.forEach(({ key }) => stopLayer(key));
+  clearTimeout(amb.crowTimer); amb.crowTimer = null;
+  amb.noise = null;
+  ambienceBtn.textContent = 'Begin the night';
+  ambienceBtn.setAttribute('aria-pressed', 'false');
+  ambSave();
+}
+
+function setLayerToggle(key, on) {
+  ambience[key] = on;
+  const def = LAYER_DEFS.find(l => l.key === key);
+  const btn = $(def.btn);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (ambience.on) {
+    if (on) startLayer(key); else stopLayer(key);
+  }
+  ambSave();
+}
+
+function setLayerVolume(key) {
+  const def  = LAYER_DEFS.find(l => l.key === key);
+  const val  = parseInt($(def.vol).value, 10);
+  ambience.volumes[key] = val;
+  const n = amb.nodes[key];
+  if (n && n.gain) {
+    const v = (val / 100);
+    n.gain.gain.value = v * v * layerMax(key);
+  }
+  ambSave();
+}
+
+ambienceBtn.addEventListener('click', () => {
+  if (!ambience.on) masterOn(); else masterOff();
+});
+
+function initAmbience() {
+  ambience = LS.getAmbience();
+  // Wire up per-layer buttons and sliders
+  LAYER_DEFS.forEach(({ key, btn: btnId, vol: volId }) => {
+    const btn = $(btnId);
+    const vol = $(volId);
+    btn.setAttribute('aria-pressed', ambience[key] ? 'true' : 'false');
+    vol.value = ambience.volumes[key];
+    btn.addEventListener('click', () => setLayerToggle(key, !ambience[key]));
+    vol.addEventListener('input', () => setLayerVolume(key));
+  });
+}
+
 // ── Bootstrap ────────────────────────────────────────────────────────
 function init() {
   // Restore persisted preferences
@@ -483,6 +800,8 @@ function init() {
   renderTimerUI();
   renderTasks();
   renderStats();
+  initTarot();
+  initAmbience();
 }
 
 init();
